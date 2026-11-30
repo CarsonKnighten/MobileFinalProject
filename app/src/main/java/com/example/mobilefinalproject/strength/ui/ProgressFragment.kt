@@ -1,5 +1,6 @@
 package com.example.mobilefinalproject.strength.ui
 
+import com.example.mobilefinalproject.strength.utils.displayWeight
 import android.os.Bundle
 import android.widget.LinearLayout
 import com.example.mobilefinalproject.strength.domain.ProgressPoint

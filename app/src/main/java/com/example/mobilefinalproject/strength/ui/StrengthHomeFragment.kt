@@ -1,5 +1,6 @@
 package com.example.mobilefinalproject.strength.ui
 
+import com.example.mobilefinalproject.strength.utils.displayDate
 import androidx.navigation.fragment.findNavController
 import com.example.mobilefinalproject.R
 import com.example.mobilefinalproject.strength.domain.StrengthData
@@ -8,9 +9,9 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 class StrengthHomeFragment : StrengthFragment() {
     override fun render(data: StrengthData) = with(content) {
         heading("Strength Training", 24f)
-        button(if (model.workout == null) "Start Workout" else "Resume Workout", primary = true) {
+        button(if (viewModel.workout == null) "Start Workout" else "Resume Workout", primary = true) {
             if (!isResumed || findNavController().currentDestination?.id != R.id.strength_home) return@button
-            model.startWorkout()
+            viewModel.startWorkout()
             go(R.id.strength_active_workout)
         }
 

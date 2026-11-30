@@ -1,5 +1,7 @@
 package com.example.mobilefinalproject.strength.ui
 
+import com.example.mobilefinalproject.strength.utils.displayWeight
+import com.example.mobilefinalproject.strength.utils.duration
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Rect
@@ -42,7 +44,7 @@ class ActiveWorkoutFragment : StrengthFragment(R.layout.strength_workout_editor)
     private val openSetNotes = mutableSetOf<String>()
     private var requestedRestNotifications = false
     private val requestRestNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-        if (it) model.scheduleRestNotification()
+        if (it) viewModel.scheduleRestNotification()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,7 +66,7 @@ class ActiveWorkoutFragment : StrengthFragment(R.layout.strength_workout_editor)
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         saveButton.setOnClickListener { saveWorkout() }
-        model.saving.observe(viewLifecycleOwner) { saveButton.isEnabled = !it }
+        viewModel.saving.observe(viewLifecycleOwner) { saveButton.isEnabled = !it }
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
@@ -86,10 +88,10 @@ class ActiveWorkoutFragment : StrengthFragment(R.layout.strength_workout_editor)
         elapsedLabel = null
         remainingLabel = null
         restAction = null
-        val draft = model.workout
+        val draft = viewModel.workout
         saveButton.isVisible = draft != null
         if (draft == null) {
-            val finished = model.lastFinishedId
+            val finished = viewModel.lastFinishedId
             if (finished == null) textLine("There’s no active workout. Start a new one from Strength Training.")
             else button("Open Workout Summary", primary = true) { showSummary(finished) }
             button("Go Back") { back() }
@@ -150,7 +152,7 @@ class ActiveWorkoutFragment : StrengthFragment(R.layout.strength_workout_editor)
                 .doAfterTextChanged { draft.notes = it.toString() }
             button("Discard Workout") {
                 confirm("Discard this workout?", "Your current sets and notes will be lost.", "Discard") {
-                    if (model.discardWorkout()) back()
+                    if (viewModel.discardWorkout()) back()
                 }
             }
         }
@@ -161,7 +163,7 @@ class ActiveWorkoutFragment : StrengthFragment(R.layout.strength_workout_editor)
         validate {
             hideKeyboard()
             val owner = viewLifecycleOwner
-            model.finishWorkout { id ->
+            viewModel.finishWorkout { id ->
                 if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) showSummary(id)
             }
         }
@@ -224,7 +226,7 @@ class ActiveWorkoutFragment : StrengthFragment(R.layout.strength_workout_editor)
 
     private fun requestRestNotificationsIfNeeded() {
         if (Build.VERSION.SDK_INT < 33 || requestedRestNotifications ||
-            !model.rest.isRunning(SystemClock.elapsedRealtime())
+            !viewModel.rest.isRunning(SystemClock.elapsedRealtime())
         ) return
         if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
@@ -240,28 +242,28 @@ class ActiveWorkoutFragment : StrengthFragment(R.layout.strength_workout_editor)
         val presets = formRow()
         for (seconds in listOf(60, 90)) {
             presets.weighted(presets.button("$seconds seconds") {
-                model.selectRest(seconds)
+                viewModel.selectRest(seconds)
                 updateTimers()
             })
         }
         val actions = formRow()
         val action = actions.button("Start Rest", primary = true) {
-            model.toggleRest()
+            viewModel.toggleRest()
             requestRestNotificationsIfNeeded()
             updateTimers()
         }
         restAction = action
         actions.weighted(action)
         actions.weighted(actions.button("Reset") {
-            model.resetRest()
+            viewModel.resetRest()
             updateTimers()
         })
     }
 
     private fun updateTimers() {
         val now = SystemClock.elapsedRealtime()
-        val rest = model.rest
-        model.workout?.let {
+        val rest = viewModel.rest
+        viewModel.workout?.let {
             val restStatus = if (rest.isFinished(now)) " · Rest complete" else ""
             elapsedLabel?.show("Elapsed time · ${duration(now - it.startedAtElapsed)}$restStatus")
         }

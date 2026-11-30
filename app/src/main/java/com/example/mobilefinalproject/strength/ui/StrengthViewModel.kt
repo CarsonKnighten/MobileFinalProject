@@ -1,4 +1,4 @@
-package com.example.mobilefinalproject.strength
+package com.example.mobilefinalproject.strength.ui
 
 import android.app.Application
 import android.database.sqlite.SQLiteException
@@ -27,12 +27,12 @@ import kotlinx.coroutines.withContext
 
 class StrengthViewModel(application: Application) : AndroidViewModel(application) {
     private val databaseName = strengthDatabaseName(application, requireNotNull(AppSession.account))
-    private val dataState = MutableLiveData<StrengthData>()
-    val data: LiveData<StrengthData> = dataState
-    private val errorState = MutableLiveData<String?>()
-    val error: LiveData<String?> = errorState
-    private val savingState = MutableLiveData(false)
-    val saving: LiveData<Boolean> = savingState
+    private val _data = MutableLiveData<StrengthData>()
+    val data: LiveData<StrengthData> = _data
+    private val _error = MutableLiveData<String?>()
+    val error: LiveData<String?> = _error
+    private val _saving = MutableLiveData(false)
+    val saving: LiveData<Boolean> = _saving
 
     var workout: WorkoutDraft? = null
         private set
@@ -47,7 +47,7 @@ class StrengthViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun clearError() {
-        errorState.value = null
+        _error.value = null
     }
 
     fun selectRest(seconds: Int) {
@@ -78,14 +78,15 @@ class StrengthViewModel(application: Application) : AndroidViewModel(application
 
     override fun onCleared() {
         RestTimerService.cancel(getApplication())
-        super.onCleared()
     }
 
-    fun refresh() = write()
+    fun refresh() {
+        updateData()
+    }
 
-    fun setFavorite(name: String, favorite: Boolean) = write(
-        change = { setFavorite(name, favorite) }
-    )
+    fun setFavorite(name: String, favorite: Boolean) {
+        updateData(change = { repository -> repository.setFavorite(name, favorite) })
+    }
 
     fun newRoutine(routine: Routine? = null) {
         routineDraft = if (routine == null) RoutineDraft() else RoutineDraft(
@@ -95,11 +96,13 @@ class StrengthViewModel(application: Application) : AndroidViewModel(application
         )
     }
 
-    fun saveRoutine(routine: Routine, done: () -> Unit) =
-        write(change = { saveRoutine(routine) }, after = done)
+    fun saveRoutine(routine: Routine, onSaved: () -> Unit) {
+        updateData(change = { repository -> repository.saveRoutine(routine) }, after = onSaved)
+    }
 
-    fun removeRoutine(id: String, done: () -> Unit) =
-        write(change = { deleteRoutine(id) }, after = done)
+    fun removeRoutine(id: String, onDeleted: () -> Unit) {
+        updateData(change = { repository -> repository.deleteRoutine(id) }, after = onDeleted)
+    }
 
     fun startWorkout(routine: Routine? = null) {
         if (workout != null) return
@@ -115,18 +118,18 @@ class StrengthViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun discardWorkout(): Boolean {
-        if (savingState.value == true) return false
+        if (_saving.value == true) return false
         workout = null
         resetRest()
         return true
     }
 
     fun finishWorkout(done: (String) -> Unit) {
-        if (savingState.value == true) return
+        if (_saving.value == true) return
         val draft = workout ?: return
         val session = draft.finish(SystemClock.elapsedRealtime(), System.currentTimeMillis())
-        write(
-            change = { saveWorkout(session) },
+        updateData(
+            change = { repository -> repository.saveWorkout(session) },
             committed = {
                 workout = null
                 lastFinishedId = session.id
@@ -136,34 +139,31 @@ class StrengthViewModel(application: Application) : AndroidViewModel(application
         )
     }
 
-    private fun write(
-        change: StrengthRepository.() -> Unit = {},
+    private fun updateData(
+        change: (StrengthRepository) -> Unit = {},
         committed: () -> Unit = {},
         after: () -> Unit = {}
     ) {
-        if (savingState.value == true) return
-        savingState.value = true
+        if (_saving.value == true) return
+        _saving.value = true
         viewModelScope.launch {
             try {
                 val result = withContext(Dispatchers.IO) {
-                    val repository = StrengthRepository(getApplication(), databaseName)
-                    try {
-                        repository.change()
+                    StrengthRepository(getApplication(), databaseName).use { repository ->
+                        change(repository)
                         repository.read()
-                    } finally {
-                        repository.close()
                     }
                 }
                 committed()
-                dataState.value = result
+                _data.value = result
                 after()
             } catch (error: IllegalArgumentException) {
-                errorState.value = error.message ?: "Check the values you entered."
+                _error.value = error.message ?: "Check the values you entered."
             } catch (error: SQLiteException) {
                 Log.e("StrengthTraining", "Database operation failed", error)
-                errorState.value = "Couldn’t read or save strength data. Try again."
+                _error.value = "Couldn’t read or save strength data. Try again."
             } finally {
-                savingState.value = false
+                _saving.value = false
             }
         }
     }

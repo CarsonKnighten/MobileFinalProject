@@ -1,5 +1,6 @@
 package com.example.mobilefinalproject.strength.ui
 
+import com.example.mobilefinalproject.strength.utils.displayWeight
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint

@@ -101,7 +101,7 @@
                     android:id="@+id/text_analysis_summary"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Tracking actual weight change compared to reported intake to compensate for over/under reporting bias."
+                    android:text="Actual weight trend indicates accurate progress relative to intake."
                     android:textSize="14sp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>

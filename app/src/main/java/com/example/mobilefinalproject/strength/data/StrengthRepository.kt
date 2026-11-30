@@ -3,6 +3,7 @@ package com.example.mobilefinalproject.strength.data
 import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
+import androidx.core.database.sqlite.transaction
 import androidx.core.content.contentValuesOf
 import com.example.mobilefinalproject.shell.LocalAccount
 import com.example.mobilefinalproject.strength.domain.Routine
@@ -16,6 +17,7 @@ import com.example.mobilefinalproject.strength.domain.validateExerciseName
 import com.example.mobilefinalproject.strength.domain.validateRoutineName
 import com.example.mobilefinalproject.strength.domain.validateWorkoutName
 import java.io.File
+import java.io.Closeable
 
 private const val EXISTING_WORKOUT_DATABASE = "strength_workouts.db"
 
@@ -24,10 +26,10 @@ internal fun strengthDatabaseName(context: Context, account: LocalAccount): Stri
     else File(context.noBackupFilesDir, "strength_${account.id}.db").absolutePath
 
 /** Blocking data access. The ViewModel calls these operations on Dispatchers.IO. */
-internal class StrengthRepository(context: Context, databaseName: String?) {
+internal class StrengthRepository(context: Context, databaseName: String?) : Closeable {
     private val helper = StrengthDatabase(context, databaseName)
 
-    fun close() = helper.close()
+    override fun close() = helper.close()
 
     fun read(): StrengthData = helper.readableDatabase.transaction {
         val favorites = queryRows("SELECT name FROM favorite ORDER BY exercise_key") { getString(0) }
@@ -114,15 +116,6 @@ internal class StrengthRepository(context: Context, databaseName: String?) {
                     "weight" to set.weight, "reps" to set.reps, "note" to set.note
                 ))
             }
-        }
-    }
-
-    private inline fun <T> SQLiteDatabase.transaction(run: SQLiteDatabase.() -> T): T {
-        beginTransaction()
-        try {
-            return run().also { setTransactionSuccessful() }
-        } finally {
-            endTransaction()
         }
     }
 
