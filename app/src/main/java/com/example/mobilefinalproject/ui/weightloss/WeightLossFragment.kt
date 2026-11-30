@@ -115,7 +115,17 @@ class WeightLossFragment : Fragment() {
         val calorieEntries = ArrayList<Entry>()
         val labels = ArrayList<String>()
 
-        val groupedLogs = logs.groupBy { it.date }
+        // Sort logs chronologically (oldest first, newest last)
+        val sdf = SimpleDateFormat("MM/dd/yyyy", Locale.getDefault())
+        val sortedLogs = logs.sortedBy { log ->
+            try {
+                sdf.parse(log.date) ?: Date(0)
+            } catch (e: Exception) {
+                Date(0)
+            }
+        }
+
+        val groupedLogs = sortedLogs.groupBy { it.date }
         var index = 0f
 
         for ((date, dayLogs) in groupedLogs) {
@@ -133,6 +143,46 @@ class WeightLossFragment : Fragment() {
                 calorieEntries.add(Entry(index, totalCalories.toFloat()))
                 labels.add(date)
                 index += 1f
+            }
+        }
+
+        // Calculate Trend Line connecting First point to Last point (runs directly through plotted points)
+        val trendEntries = ArrayList<Entry>()
+        val weightPoints = weightEntries.map { it.x to it.y }
+
+        if (weightPoints.size >= 2) {
+            val first = weightPoints.first()
+            val last = weightPoints.last()
+
+            val dx = last.first - first.first
+            val slope = if (dx != 0f) (last.second - first.second) / dx else 0f
+            val intercept = first.second - slope * first.first
+
+            // Historical range span
+            val historySpan = (last.first - first.first).toInt().coerceAtLeast(1)
+            val futureMaxX = last.first + historySpan
+
+            var x = first.first
+            while (x <= futureMaxX) {
+                val y = slope * x + intercept
+                trendEntries.add(Entry(x, y))
+
+                // Extend future X-axis labels if x exceeds current recorded labels
+                if (x >= labels.size) {
+                    try {
+                        val lastDateStr = labels.lastOrNull() ?: "11/01/2023"
+                        val sdf = SimpleDateFormat("MM/dd/yyyy", Locale.getDefault())
+                        val dateObj = sdf.parse(lastDateStr) ?: Date()
+                        val cal = Calendar.getInstance().apply {
+                            time = dateObj
+                            add(Calendar.DAY_OF_YEAR, (x - labels.size + 1).toInt())
+                        }
+                        labels.add(sdf.format(cal.time))
+                    } catch (e: Exception) {
+                        labels.add("Future")
+                    }
+                }
+                x += 1f
             }
         }
 
@@ -158,9 +208,20 @@ class WeightLossFragment : Fragment() {
             axisDependency = YAxis.AxisDependency.RIGHT
         }
 
+        val trendDataSet = LineDataSet(trendEntries, "Weight Trend / Prediction").apply {
+            color = Color.parseColor("#FF9800") // Orange
+            valueTextColor = Color.DKGRAY
+            lineWidth = 2f
+            setDrawCircles(false)
+            enableDashedLine(10f, 5f, 0f)
+            mode = LineDataSet.Mode.LINEAR
+            axisDependency = YAxis.AxisDependency.LEFT
+        }
+
         val lineData = LineData()
         if (weightEntries.isNotEmpty()) lineData.addDataSet(weightDataSet)
         if (calorieEntries.isNotEmpty()) lineData.addDataSet(calorieDataSet)
+        if (trendEntries.isNotEmpty()) lineData.addDataSet(trendDataSet)
 
         binding.chartWeightProgress.apply {
             data = lineData
