@@ -6,11 +6,11 @@
     <group android:checkableBehavior="single">
         <item
             android:id="@+id/nav_dashboard"
-            android:icon="@drawable/ic_camera_black_24dp"
+            android:icon="@drawable/ic_house_black_24dp"
             android:title="@string/menu_dashboard" />
         <item
             android:id="@+id/nav_weight_loss"
-            android:icon="@drawable/ic_gallery_black_24dp"
+            android:icon="@drawable/ic_notebook_black_24dp"
             android:title="@string/menu_weight_loss" />
         <item
             android:id="@id/nav_strength_training"
