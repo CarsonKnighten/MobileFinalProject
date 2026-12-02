@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:showIn="navigation_view">
+
+    <group android:checkableBehavior="single">
+        <item
+            android:id="@+id/nav_dashboard"
+            android:icon="@drawable/ic_house_black_24dp"
+            android:title="@string/menu_dashboard" />
+        <item
+            android:id="@+id/nav_weight_loss"
+            android:icon="@drawable/ic_notebook_black_24dp"
+            android:title="@string/menu_weight_loss" />
+        <item
+            android:id="@id/nav_strength_training"
+            android:icon="@drawable/strength_training_icon"
+            android:title="@string/strength_training_title" />
+    </group>
+</menu>
